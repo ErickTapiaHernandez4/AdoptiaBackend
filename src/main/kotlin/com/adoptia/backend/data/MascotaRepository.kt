@@ -7,8 +7,8 @@ import java.sql.Connection
 // Guarda mascotas y solicitudes en la base de datos MySQL de Railway.
 class MascotaRepository {
 
-    // Al arrancar el servidor: crea las tablas si no existen, agrega las columnas nuevas
-    // (descripción y foto) y mete mascotas de ejemplo.
+    // Al arrancar el servidor: crea las tablas si no existen y agrega las columnas nuevas
+    // (descripción y foto). Ya NO mete mascotas de ejemplo: las publica cada refugio.
     init {
         Database.conexion().use { c ->
             c.createStatement().use { st ->
@@ -39,24 +39,6 @@ class MascotaRepository {
             // Columnas nuevas (MySQL no tiene "ADD COLUMN IF NOT EXISTS")
             agregarColumna(c, "mascotas", "descripcion", "VARCHAR(500) NOT NULL DEFAULT ''")
             agregarColumna(c, "mascotas", "foto", "MEDIUMTEXT NULL")
-
-            c.createStatement().use { st ->
-                val total = st.executeQuery("SELECT COUNT(*) FROM mascotas").use { rs ->
-                    rs.next()
-                    rs.getInt(1)
-                }
-                if (total == 0) {
-                    st.executeUpdate(
-                        """
-                        INSERT INTO mascotas (nombre, tipo, edad, refugio) VALUES
-                        ('Firulais', 'Perro', '2 años', 'Refugio Patitas Felices'),
-                        ('Luna', 'Gata', '1 año', 'Refugio Patitas Felices'),
-                        ('Max', 'Perro', '4 años', 'Refugio Patitas Felices'),
-                        ('Nala', 'Perra', '6 meses', 'Refugio Patitas Felices')
-                        """.trimIndent()
-                    )
-                }
-            }
         }
     }
 
@@ -114,6 +96,20 @@ class MascotaRepository {
                 ps.setString(4, m.refugio)
                 ps.setString(5, m.descripcion.take(500))
                 ps.setString(6, m.foto)
+                ps.executeUpdate()
+            }
+        }
+    }
+
+    // Borra la mascota y sus solicitudes (primero las solicitudes por la llave foránea)
+    fun eliminarMascota(id: Int) {
+        Database.conexion().use { c ->
+            c.prepareStatement("DELETE FROM solicitudes WHERE mascota_id = ?").use { ps ->
+                ps.setInt(1, id)
+                ps.executeUpdate()
+            }
+            c.prepareStatement("DELETE FROM mascotas WHERE id = ?").use { ps ->
+                ps.setInt(1, id)
                 ps.executeUpdate()
             }
         }
