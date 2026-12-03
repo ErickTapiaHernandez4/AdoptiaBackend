@@ -8,7 +8,9 @@ data class Mascota(
     val nombre: String,
     val tipo: String,
     val edad: String,
-    val refugio: String
+    val refugio: String,
+    val descripcion: String = "",
+    val foto: String? = null      // foto en Base64 (JPEG)
 )
 
 @Serializable

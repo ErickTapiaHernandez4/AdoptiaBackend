@@ -1,5 +1,6 @@
 package com.adoptia.backend.routes
 
+import com.adoptia.backend.data.Fotos
 import com.adoptia.backend.data.MascotaRepository
 import com.adoptia.backend.data.model.Mascota
 import com.adoptia.backend.data.model.Solicitud
@@ -16,9 +17,20 @@ fun Route.mascotaRoutes() {
         call.respond(repo.listarMascotas())
     }
 
+    // El refugio publica una mascota (con foto opcional)
     post("/api/mascotas") {
         val mascota = call.receive<Mascota>()
-        repo.agregarMascota(mascota)
+        if (mascota.nombre.isBlank() || mascota.tipo.isBlank() || mascota.edad.isBlank()) {
+            call.respond(HttpStatusCode.BadRequest, "Nombre, tipo y edad son obligatorios")
+            return@post
+        }
+        val foto = try {
+            Fotos.reducir(mascota.foto)
+        } catch (e: Exception) {
+            call.respond(HttpStatusCode.BadRequest, "No se pudo leer la foto, usa JPG o PNG")
+            return@post
+        }
+        repo.agregarMascota(mascota.copy(foto = foto))
         call.respond(HttpStatusCode.Created, "ok")
     }
 
