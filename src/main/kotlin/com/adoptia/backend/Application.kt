@@ -10,9 +10,12 @@ import io.ktor.server.plugins.callloging.*
 import io.ktor.server.plugins.cors.routing.*
 
 fun main() {
+    // El servidor no tiene pantalla: así Java puede procesar las fotos sin problema
+    System.setProperty("java.awt.headless", "true")
     embeddedServer(Netty, port = 8080, host = "0.0.0.0", module = Application::module)
         .start(wait = true)
 }
+
 
 fun Application.module() {
     install(CallLogging)

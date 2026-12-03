@@ -2,11 +2,13 @@ package com.adoptia.backend.data
 
 import com.adoptia.backend.data.model.Mascota
 import com.adoptia.backend.data.model.Solicitud
+import java.sql.Connection
 
 // Guarda mascotas y solicitudes en la base de datos MySQL de Railway.
 class MascotaRepository {
 
-    // Al arrancar el servidor: crea las tablas si no existen y mete mascotas de ejemplo.
+    // Al arrancar el servidor: crea las tablas si no existen, agrega las columnas nuevas
+    // (descripción y foto) y mete mascotas de ejemplo.
     init {
         Database.conexion().use { c ->
             c.createStatement().use { st ->
@@ -32,6 +34,13 @@ class MascotaRepository {
                     )
                     """.trimIndent()
                 )
+            }
+
+            // Columnas nuevas (MySQL no tiene "ADD COLUMN IF NOT EXISTS")
+            agregarColumna(c, "mascotas", "descripcion", "VARCHAR(500) NOT NULL DEFAULT ''")
+            agregarColumna(c, "mascotas", "foto", "MEDIUMTEXT NULL")
+
+            c.createStatement().use { st ->
                 val total = st.executeQuery("SELECT COUNT(*) FROM mascotas").use { rs ->
                     rs.next()
                     rs.getInt(1)
@@ -51,10 +60,30 @@ class MascotaRepository {
         }
     }
 
+    private fun agregarColumna(c: Connection, tabla: String, columna: String, definicion: String) {
+        val existe = c.prepareStatement(
+            "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS " +
+                    "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?"
+        ).use { ps ->
+            ps.setString(1, tabla)
+            ps.setString(2, columna)
+            ps.executeQuery().use { rs ->
+                rs.next()
+                rs.getInt(1) > 0
+            }
+        }
+        if (!existe) {
+            c.createStatement().use { it.executeUpdate("ALTER TABLE $tabla ADD COLUMN $columna $definicion") }
+        }
+    }
+
+    // Las más nuevas primero (como en un marketplace)
     fun listarMascotas(): List<Mascota> =
         Database.conexion().use { c ->
             c.createStatement().use { st ->
-                st.executeQuery("SELECT id, nombre, tipo, edad, refugio FROM mascotas ORDER BY id").use { rs ->
+                st.executeQuery(
+                    "SELECT id, nombre, tipo, edad, refugio, descripcion, foto FROM mascotas ORDER BY id DESC"
+                ).use { rs ->
                     val lista = mutableListOf<Mascota>()
                     while (rs.next()) {
                         lista.add(
@@ -63,7 +92,9 @@ class MascotaRepository {
                                 nombre = rs.getString("nombre"),
                                 tipo = rs.getString("tipo"),
                                 edad = rs.getString("edad"),
-                                refugio = rs.getString("refugio")
+                                refugio = rs.getString("refugio"),
+                                descripcion = rs.getString("descripcion"),
+                                foto = rs.getString("foto")
                             )
                         )
                     }
@@ -74,11 +105,15 @@ class MascotaRepository {
 
     fun agregarMascota(m: Mascota) {
         Database.conexion().use { c ->
-            c.prepareStatement("INSERT INTO mascotas (nombre, tipo, edad, refugio) VALUES (?, ?, ?, ?)").use { ps ->
+            c.prepareStatement(
+                "INSERT INTO mascotas (nombre, tipo, edad, refugio, descripcion, foto) VALUES (?, ?, ?, ?, ?, ?)"
+            ).use { ps ->
                 ps.setString(1, m.nombre)
                 ps.setString(2, m.tipo)
                 ps.setString(3, m.edad)
                 ps.setString(4, m.refugio)
+                ps.setString(5, m.descripcion.take(500))
+                ps.setString(6, m.foto)
                 ps.executeUpdate()
             }
         }
