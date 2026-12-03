@@ -16,7 +16,6 @@ fun main() {
         .start(wait = true)
 }
 
-
 fun Application.module() {
     install(CallLogging)
 
@@ -26,6 +25,7 @@ fun Application.module() {
         anyHost()
         allowMethod(HttpMethod.Get)
         allowMethod(HttpMethod.Post)
+        allowMethod(HttpMethod.Delete)
         allowMethod(HttpMethod.Options)
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.Authorization)

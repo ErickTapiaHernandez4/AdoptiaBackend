@@ -34,6 +34,17 @@ fun Route.mascotaRoutes() {
         call.respond(HttpStatusCode.Created, "ok")
     }
 
+    // El refugio elimina una de sus mascotas
+    delete("/api/mascotas/{id}") {
+        val id = call.parameters["id"]?.toIntOrNull()
+        if (id == null) {
+            call.respond(HttpStatusCode.BadRequest, "Mascota inválida")
+            return@delete
+        }
+        repo.eliminarMascota(id)
+        call.respond("ok")
+    }
+
     get("/api/solicitudes") {
         call.respond(repo.listarSolicitudes())
     }
